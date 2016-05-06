@@ -56,7 +56,7 @@ The point above is to not get lost in the label. Rather, focus on understanding 
 </body>
 ```
 
-Let's deconstruct what's going on, starting with the [JSP][jsp] `welcome.jsp`. The line `${param.foo}` uses the syntax of [Unified Expression Language][uel] (or EL for short). In JSPs (and [JSFs][jsf]) there exist a set of "implicit objects", of which `param` in one. (See [JSR 245][jsr245] Section "JSP.1.8.3" for a listing of all implicit objects.) The EL expression `param.foo` directly references the list of request parameters, specifically the `foo` parameter. The value (if any - try sending a request without the `foo` parameter) is then interpolated directly into the JSP, within an HTML 5 ["data state"][datastate] context. No filtering, no escaping. What you see is what you get.
+Let's deconstruct what's going on, starting with the [JSP][jsp] `welcome.jsp`. The line `${param.foo}` uses the syntax of [Unified Expression Language][uel] (or EL for short). In JSPs (and [JSFs][jsf]) there exist a set of "implicit objects", of which `param` in one. (See [JSR 245][jsr245] Section "JSP.1.8.3" for a listing of all implicit objects.) The EL expression `param.foo` in general references the list of request parameters, specifically the `foo` parameter. (There are cases, skipped for now, where `param` does not reference request parameters.) The value (if any - try sending a request without the `foo` parameter) is then interpolated directly into the JSP, within an HTML 5 ["data state"][datastate] context. No filtering, no escaping. What you see is what you get.
 
 The payload itself is an [`img` element][img], whose `src` attribute references a non-existent "x" resource. (Check your ZAP history again; you'll see that your browser sent a request to `http://localhost:8080/x`.) Since this resource didn't exist, the JavaScript [`onerror`] event handler is called, which we provided. The value logs to the browser console the word "foo". This is, in essence, cross-site scripting. Think of it as executing JavaScript via a payload not provided by the developer of the application. It doesn't matter if the payload is malicious or not, just that the payload came from an untrusted (user-controlled) source versus trusted (developer-controlled).
 
@@ -74,7 +74,7 @@ Go back to `welcome.jsp`, edit and save it as so:
 
 In the project, navigate to `Java Resources` &rarr; `src/main/java` &rarr; `us.coastalhacking.tutorials.springbootjsp.jsp` &rarr; `WelcomeController.java` and double-click it to edit.
 
-* In the `welcome` method signature:
+* In the `WelcomeController.welcome` method signature:
   * After `model`, enter `, @` and then press Ctrl+Space for auto-completion
   * Select `RequestParam` from the dropdown list. This will also automatically add an `import` line above.
   * Then finish it with ` String bar`. The method signature should look like so:
@@ -115,7 +115,35 @@ So we can tell from the payload that it also executed JavaScript (as noted by th
 
 ### Spring
 
-IN PROGRESS
+[Spring][springio] is a popular Java web application framework. Refer to their [tutorial section][springtutorial] for more information on the various Spring components, especially the Spring MVC [one][springmvctut]. This exercise only skims the functionality offered by Spring.
+
+[Spring MVC][springmvc] introduces the Model-View-Controller (MVC) pattern. From [Wikipedia][mvcwiki]:
+
+> The model directly manages the data, logic and rules of the application.
+
+> A view can be any output representation of information, such as a chart or a diagram. Multiple views of the same information are possible, such as a bar chart for management and a tabular view for accountants
+
+> The third part, the controller, accepts input and converts it to commands for the model or view.
+
+In the `WelcomeController.welcome` method, a [Map][javamap] is passed in as a parameter. Values placed in this Map are implicitly exposed to the `welcome.jsp`, scoped to the request scope by default (See [JSR 245], Section JSP.1.8.2, for a discussion on the different scopes available to a JSP.) That is, the keys in this map can be directly accessed by the JSP, as demonstrated by the `${bar}` EL expression.
+
+This method, or using MVC parlance - controller, also introduces the concept of _view resolution_. The return value of the method is the string value `welcome`. Spring has numerous ways to configure view resolution: declarative XML, explicitly via Java code, etc. In this [Spring Boot][springboot] application, the file `src/main/resources/application.properties` contains the following:
+
+```
+spring.view.prefix: /WEB-INF/jsp/
+spring.view.suffix: .jsp
+application.message: Hello Phil
+```
+
+From the Spring Boot documentation on [how to configure view resolution][springbootvr]:
+
+> An InternalResourceViewResolver with bean id ‘`defaultViewResolver`’. This one locates physical resources that can be rendered using the `DefaultServlet` (e.g. static resources and JSP pages if you are using those). It applies a prefix and a suffix to the view name and then looks for a physical resource with that path in the servlet context (defaults are both empty, but accessible for external configuration via `spring.mvc.view.prefix` and `spring.mvc.view.suffix`). It can be overridden by providing a bean of the same type.
+
+(Note: the `spring.view.prefix` and `spring.view.suffix` keys [have been deprecated][springviewdep], but still work.)
+
+Paraphrasing the Spring documentation, when the value `welcome` is interpreted by Spring, it will construct a path of `/WEB-INF/jsp/` + `welcome` + `.jsp` and look for a resource at that location. The web app we have happens to have a JSP just at that location :)  Try modifying either the prefix or the suffix, restart the web server, and access the application again.
+
+XXX
 
 [cwe]: https://cwe.mitre.org/index.html
 [cwe79]: https://cwe.mitre.org/data/definitions/79.html
@@ -128,3 +156,12 @@ IN PROGRESS
 [datastate]: https://www.w3.org/TR/html5/syntax.html#data-state
 [img]: https://www.w3.org/TR/html5/embedded-content-0.html#the-img-element
 [onerror]: https://www.w3.org/TR/html5/webappapis.html#handler-onerror
+[springio]: http://spring.io/
+[springtutorial]: http://spring.io/guides#tutorials
+[springmvctut]: http://spring.io/guides/gs/serving-web-content/
+[springmvc]: http://docs.spring.io/autorepo/docs/spring/4.2.x/spring-framework-reference/html/mvc.html
+[mvcwiki]: https://en.wikipedia.org/wiki/Model%E2%80%93view%E2%80%93controller
+[javamap]: https://docs.oracle.com/javase/8/docs/api/java/util/Map.html
+[springboot]: http://projects.spring.io/spring-boot/
+[springbootvr]: https://docs.spring.io/spring-boot/docs/current/reference/html/howto-spring-mvc.html#howto-customize-view-resolvers
+[springviewdep]: https://github.com/spring-projects/spring-boot/issues/3458
