@@ -22,6 +22,20 @@ At the completion of this exercise you'll have done the following:
   * Package: `us.coastalhacking.tutorials.springbootjsp`
   * Click `Finish`
 
+### Modify the Classpath
+
+* In the `Project Explorer` view in Eclipse, right click on the project &rarr; `Build Path` &rarr; `Configure Build Path...`
+* In the `Java Build Path` window:
+  * Click on the `Source` tab
+  * If not expanded, expand the `spring-boot-jsp/src/main/resources` source folder
+  * Select its `Excluded:` option and click `Edit...`
+* In the `Inclusion and Exclusion Pattern` window, in the `Exclusion patterns:` section there should be only one pattern. If the pattern *is* `**/*.java` cancel all the windows to get back to the project. Otherwise:
+  * Select the pattern and click `Edit...`
+  * In the `Edit Exclusion Pattern` pop-up:
+    * Change it to `**/*.java` and click `OK`
+    * Click `Finish`
+    * Click `OK`
+
 ## Run the Project
 
 * In the `Project Explorer` view in Eclipse, right click on the project &rarr; 
@@ -56,7 +70,7 @@ At this point, you've created and run a [Spring][springio] web application, inte
 
 [githubnew]: https://github.com/new
 
-### Create the Local Git Repository
+### Create the Local Git Repository and Push to GitHub
 
 * In Eclipse, right click on the project in `Project Explorer` tab and navigate to `Team` &rarr; `Share Project...`. 
 * In the `Configure Git Repository` window:
