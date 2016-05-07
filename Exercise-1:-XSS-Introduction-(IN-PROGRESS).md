@@ -27,7 +27,7 @@ The point above is to not get lost in the label. Rather, focus on understanding 
 * Right-click on the `spring-boot-jsp` project in Eclipse, navigate to `Team` &rarr; `Switch To` &rarr;
 * In the `Create a new branch` window, in the `Branch name:` text box, enter a name of `execise_1_xss` and click `Finish`.
 
-## First XSS
+## Exercise: First XSS
 
 * In Eclipse's Project Explorer view, expand `Deployed Resources` &rarr; `webapp` &rarr; `WEB-INF` &rarr; `jsp` &rarr; `welcome.jsp`, double-clicking on `welcome.jsp` to bring it up in its editor.
 * Edit the content between `<body>` and `</body>` tags as so:
@@ -60,7 +60,7 @@ Let's deconstruct what's going on, starting with the [JSP][jsp] `welcome.jsp`. T
 
 The payload itself is an [`img` element][img], whose `src` attribute references a non-existent "x" resource. (Check your ZAP history again; you'll see that your browser sent a request to `http://localhost:8080/x`.) Since this resource didn't exist, the JavaScript [`onerror`] event handler is called, which we provided. The value logs to the browser console the word "foo". This is, in essence, cross-site scripting. Think of it as executing JavaScript via a payload not provided by the developer of the application. It doesn't matter if the payload is malicious or not, just that the payload came from an untrusted (user-controlled) source versus trusted (developer-controlled).
 
-## Second XSS
+## Exercise: Second XSS
 
 Go back to `welcome.jsp`, edit and save it as so:
 
@@ -113,7 +113,7 @@ In ZAP, select the correct request and view its response. You should see somethi
 
 So we can tell from the payload that it also executed JavaScript (as noted by the "bar" value being displayed in the browser console). However, the _data flow_ is much different.
 
-### Spring
+## Spring Primer
 
 [Spring][springio] is a popular Java web application framework. Refer to their [tutorial section][springtutorial] for more information on the various Spring components, especially the Spring MVC [one][springmvctut]. This exercise only skims the functionality offered by Spring.
 
@@ -127,9 +127,11 @@ So we can tell from the payload that it also executed JavaScript (as noted by th
 
 In the `WelcomeController.welcome` method, a [Map][javamap] is passed in as a parameter. Values placed in this Map are implicitly exposed to the `welcome.jsp`, scoped to the request scope by default (See [JSR 245], Section JSP.1.8.2, for a discussion on the different scopes available to a JSP.) That is, the keys in this map can be directly accessed by the JSP, as demonstrated by the `${bar}` EL expression.
 
+Spring uses the [`@RequestParam`][requestparam] annotation to bind a method parameter to an HTTP request parameter. In the `welcome` method, Spring looks for a `bar` HTTP parameter. If present, its value is used as the value of the `bar` String variable.
+
 This method, or using MVC parlance - controller, also introduces the concept of _view resolution_. The return value of the method is the string value `welcome`. Spring has numerous ways to configure view resolution: declarative XML, explicitly via Java code, etc. In this [Spring Boot][springboot] application, the file `src/main/resources/application.properties` contains the following:
 
-```
+```ini
 spring.view.prefix: /WEB-INF/jsp/
 spring.view.suffix: .jsp
 application.message: Hello Phil
@@ -141,9 +143,11 @@ From the Spring Boot documentation on [how to configure view resolution][springb
 
 (Note: the `spring.view.prefix` and `spring.view.suffix` keys [have been deprecated][springviewdep], but still work.)
 
-Paraphrasing the Spring documentation, when the value `welcome` is interpreted by Spring, it will construct a path of `/WEB-INF/jsp/` + `welcome` + `.jsp` and look for a resource at that location. The web app we have happens to have a JSP just at that location :)  Try modifying either the prefix or the suffix, restart the web server, and access the application again.
+Paraphrasing the Spring documentation, when the value `welcome` is interpreted by Spring, it will construct a path of `/WEB-INF/jsp/` + `welcome` + `.jsp` and look for a resource at that location. The web app we have happens to have a JSP just at that location :) Spring then [forwards][rdforward] the request to the JSP, populating the scope with values placed in the `model` map. `welcome.jsp` processes the `${bar}` EL expression by examining its request scope. Spring populated the request scope key `bar` with a value originating from the HTTP request, which is under our control. Whew! That's a lot going on in just a couple lines of code.
 
-XXX
+# Summary
+
+A bunch of concepts were introduced. We talked about XSS and introduced one in our code. We also introduced JSPs, EL expressions, and the request scope. Finally, we touched on the model-view-controller pattern and one of Spring's approaches to models, controllers, and views.
 
 [cwe]: https://cwe.mitre.org/index.html
 [cwe79]: https://cwe.mitre.org/data/definitions/79.html
@@ -165,3 +169,5 @@ XXX
 [springboot]: http://projects.spring.io/spring-boot/
 [springbootvr]: https://docs.spring.io/spring-boot/docs/current/reference/html/howto-spring-mvc.html#howto-customize-view-resolvers
 [springviewdep]: https://github.com/spring-projects/spring-boot/issues/3458
+[rdforward]: http://docs.oracle.com/javaee/7/api/javax/servlet/RequestDispatcher.html#forward-javax.servlet.ServletRequest-javax.servlet.ServletResponse-
+[requestparam]: https://docs.spring.io/spring/docs/current/javadoc-api/org/springframework/web/bind/annotation/RequestParam.html
