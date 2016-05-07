@@ -3,6 +3,7 @@ At the end of this exercise, you will be introduced to the following topics:
 * Cross-site scripting
 * JSPs and Expression Language
 * Spring models and view resolution
+* Commit our results to git
 
 ## XSS
 
@@ -145,9 +146,27 @@ From the Spring Boot documentation on [how to configure view resolution][springb
 
 Paraphrasing the Spring documentation, when the value `welcome` is interpreted by Spring, it will construct a path of `/WEB-INF/jsp/` + `welcome` + `.jsp` and look for a resource at that location. The web app we have happens to have a JSP just at that location :) Spring then [forwards][rdforward] the request to the JSP, populating the scope with values placed in the `model` map. `welcome.jsp` processes the `${bar}` EL expression by examining its request scope. Spring populated the request scope key `bar` with a value originating from the HTTP request, which is under our control. Whew! That's a lot going on in just a couple lines of code.
 
+## Commit Changes
+
+At the end of each exercise, we'll commit our changes to the feature branch we checked out, and then merge those changes into our main `master` branch.
+
+* Stop the running Tomcat server.
+* Right-click on the project, navigate to `Team` &rarr; `Commit...`
+* In the `Commit Changes to Git Repository` window:
+  * Enter whatever message you want, such as "First XSS!"
+  * Ensure the files `WelcomeController.java` and `welcome.jsp` are selected.
+  * Click on the `Commit` button.
+* Right-click on the project, navigate to `Team` &rarr; `Switch To...` &rarr; `master`.
+* Once the `master` branch is checked out, right-click on the project, navigate to `Team` &rarr; `Merge...`
+* In the `Merge 'master'` window:
+  * Select `exercise_1_xss`
+  * Click `Merge`
+* In the `Merge Result` window, click `OK`.
+
 # Summary
 
-A bunch of concepts were introduced. We talked about XSS and introduced one in our code. We also introduced JSPs, EL expressions, and the request scope. Finally, we touched on the model-view-controller pattern and one of Spring's approaches to models, controllers, and views.
+A bunch of concepts were introduced. We talked about XSS and introduced one in our code. We also introduced JSPs, EL expressions, and the request scope. We touched on the model-view-controller pattern and one of Spring's approaches to models, controllers, and views. Lastly, we committed our results in git and then merged those results onto our `master` branch.
+
 
 [cwe]: https://cwe.mitre.org/index.html
 [cwe79]: https://cwe.mitre.org/data/definitions/79.html
