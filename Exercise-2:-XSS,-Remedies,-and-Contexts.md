@@ -1,19 +1,19 @@
-For this exercise we'll diving into XSS a bit more. We'll cover the following:
+For this exercise we will dive into XSS a bit more. We will cover the following:
 
 * Running [JUnit 4][junit] test cases.
 * Remedying XSS via input validation or output encoding.
 * Introduction to multiple contexts and the difficulties that arise in remedying XSS.
 * Nested contexts.
 
-XSS in my professional judgment is one of the hardest web application security issues to identify and remedy with correct, actionable information. In my opinion this is because it's intrinsically a difficult issue, which we'll explore. Add any amount of ignorance to an intrinsically difficult issue and the results will often be incorrect or incomplete. That is XSS.
+XSS in my professional judgment is one of the hardest web application security issues to identify and remedy with correct, actionable information. We will go into detail on some reasons why it's difficult. Any ignorance around these reasons further increases the likelihood of insufficiently addressing XSS issues. XSS is not forgiving.
 
 ## Exercise: Remedy via Input Validation
 
-We know we have an XSS issue. Let's role play as the developer responsible to fix the issue. Let's also assume the security tester only communicated something like "validate the input and escape the output" instead of actionable advise. (As a security tester, I have committed the sin of vague advise more than once... I am so sorry.) Well, validating input seems reasonable, but what does that mean specifically? Let's look at the Wikipedia's [article][wikiiv] on it, cherry-picking a specific approach: 
+We know we have an XSS issue. Let's role play as the developer responsible to fix the issue. Let's also assume the security tester only communicated something like "validate the input and escape the output" instead of actionable advise. (As a security tester, I have committed the sin of vague advise more than once... I am so sorry.) Well, validating input seems reasonable, but what does that mean specifically? Let's look at Wikipedia's [article][wikiiv] on it, cherry-picking a specific approach: 
 
-> "Allowed character checks" Checks that ascertain that only expected characters are present in a field. For example a numeric field may only allow the digits 0-9, the decimal point and perhaps a minus sign or commas. A text field such as a personal name might disallow characters such as < and >, as they could be evidence of a markup-based security attack. An e-mail address might require at least one @ sign and various other structural details. Regular expressions are effective ways of implementing such checks. (See also data type checks below)
+> **Allowed character checks** Checks that ascertain that only expected characters are present in a field. For example a numeric field may only allow the digits 0-9, the decimal point and perhaps a minus sign or commas. A text field such as a personal name might disallow characters such as < and >, as they could be evidence of a markup-based security attack. An e-mail address might require at least one @ sign and various other structural details. Regular expressions are effective ways of implementing such checks. (See also data type checks below)
 
-OK, so we could create a regular expression that matches disallowed characters. Instead of just indicating if the character is allowed or disallowed, we'll then filter out the disallowed characters, with only the allowed characters remaining. Seems sensible. So what are the disallowed characters that we should filter out?
+OK, so we could create a regular expression that matches disallowed characters. Instead of just indicating if the character is allowed or disallowed, we will filter out the disallowed characters, with only the allowed characters remaining. Seems sensible. So what are the disallowed characters that we should filter out?
 
 The previous exercise mentioned the HTML 5 ["data state"][html5datastate] context. The HTML 5 spec is pretty cool in that it provides a state machine to parse its syntax. The data state context mentions these values:
 
@@ -23,7 +23,7 @@ The previous exercise mentioned the HTML 5 ["data state"][html5datastate] contex
 * End of file
 * Anything else
 
-The `<` token switches the current state (i.e. context) from the data state to the ["tag open state"][html5tagopen] / tag open context. If we can prevent this switch from occurring, and the HTML 5 parser (our browser) doesn't play games with us, we should be able to prevent the XSS issue. And to be extra safe, we'll also filter out the `>` token since we know that's also needed to end a tag, even though it doesn't cause a state transition. So let's do that!
+The `<` token switches the current state (i.e. context) from the data state to the ["tag open state"][html5tagopen] / tag open context. If we can prevent this switch from occurring, and the HTML 5 parser (our browser) doesn't play games with us, we should be able to prevent the XSS issue. And to be extra safe, we will also filter out the `>` token since we know that's also needed to end a tag, even though it doesn't cause a state transition. So let's do that!
 
 ### Data State Filter
 
@@ -61,7 +61,7 @@ public void testFilter() {
 
 * In the Project Explore view, right-click on the `testFilter` method, navigate to `Run As` &rarr; `1 JUnit Test`. The JUnit view should appear in Eclipse with the pleasant green bar showing our test performs as expected!
 
-Alright! We wrote a method and tested it out. We feel pretty confident in this approach, so let's now introduce this method into our code. Since we're using EL expressions we'll define a [tag library descriptor][java5tld] to wrap this static method, use it in the JSP, and manually verify the results.
+Alright! We wrote a method and tested it out. We feel pretty confident in this approach, so let's now introduce this method into our code. Since we are using EL expressions we will define a [tag library descriptor][java5tld] to wrap this static method, use it in the JSP, and manually verify the results.
 
 ### Tag Library Descriptor
 
@@ -165,7 +165,7 @@ JavaScript, an implementation of the standards-based [ECMAScript][ecma] language
 
 ## Exercise: Output Encoding
 
-Thinking ahead, we can imagine this scenario: every time we want to use user-controllable data in some new context we will have to update our filter to remove any special state transitioning characters for that context. We'll have to be diligent on using this filter on all user-controlled output. And we'll have to be diligent on using it only for its supported contexts. Notwithstanding, this is an adequate approach.
+Thinking ahead, we can imagine this scenario: every time we want to use user-controllable data in some new context we will have to update our filter to remove any special state transitioning characters for that context. We will have to be diligent on using this filter on all user-controlled output. And we will have to be diligent on using it only for its supported contexts. Notwithstanding, this is an adequate approach.
 
 Now let's say consumers of our application require using some special character removed via this filter. Yay for business requirements... We know that for _some_ contexts, by allowing this special character (whatever it is) we will allow a state transition, which could be exploited to execute an XSS attack. Hope is not lost! Depending upon the language and the context, we might be able to escape the special character in such a way it's not special anymore. That is, the escaping disallows the special character to perform the sensitive state transition. We call this approach output encoding or output escaping. The onus for us as developers is to know what escaper to use in which context...
 
@@ -183,7 +183,7 @@ Reviewing our current `welcome.jsp`, we have three uses of user-controllable dat
 | 11 | HTML data state | `    bar: ${s:filter(bar)} <br />` |
 | 13 | JavaScript single-quote | `      var baz = '${s:filter(param.baz)}';` |
 
-We're also using EL expressions, so let's keep on using EL. Reviewing the CSL [`Escape` class documentation][cslescape] we see the following EL escaping:
+We are also using EL expressions, so let's keep on using EL. Reviewing the CSL [`Escape` class documentation][cslescape] we see the following EL escaping:
 
 * HTML data state: [`${cov:htmlEscape(...)}`][cslescapehtml]
 * JavaScript single (and double) quote: [`${cov:jsStringEscape(...)}`][cslescapejssq]
