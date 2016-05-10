@@ -2,8 +2,8 @@ For this exercise we'll diving into XSS a bit more. We'll cover the following:
 
 * Running [JUnit 4][junit] test cases.
 * Remedying XSS via input validation or output encoding.
-* Introduction to the various language contexts of HTML, CSS, and JS.
-* Difficulties that arise in remedying XSS.
+* Introduction to multiple contexts and the difficulties that arise in remedying XSS.
+* Nested contexts.
 
 XSS in my professional judgment is one of the hardest web application security issues to identify and remedy with correct, actionable information. In my opinion this is because it's intrinsically a difficult issue, which we'll explore. Add any amount of ignorance to an intrinsically difficult issue and the results will often be incorrect or incomplete. That is XSS.
 
@@ -114,10 +114,129 @@ Now, start the TomEE server, start up ZAP, and send the following request to the
 
 Awesome! The new method filters out the disallowed characters, preventing the XSS. Let's go shopping!
 
-## Exercise: HTML, CSS, and JavaScript Contexts
+## Exercise: Other Contexts
+
+Let's make the following adjustments:
+
+* `WelcomeController.welcome`: change the `@RequestParam` annotation to not make it required.
+```java
+public String welcome(Map<String, Object> model, @RequestParam(required=false) String bar) {
+...
+```
+
+* `WelcomeController.filter`: change its method body to check for null and empty values.
+```java
+String results = "";
+if (input != null && !input.equals("")) {
+    results = input.replaceAll("[<>]", "");
+}
+return results;
+```
+
+* `welcome.jsp`: add a JavaScript single-quote context and deference the `baz` parameter.
+```jsp
+...
+bar: ${s:filter(bar)} <br />
+<script>
+  var baz = '${s:filter(param.baz)}';
+  console.log('baz:', baz);
+</script>
+...
+```
+
+* Re-run the JUnit `testFilter` test to make sure we didn't break anything :)
+* Inspect the console on your browser and submit the following request: [[http://localhost:8080/?baz=hello]]. You should see "baz: hello" in your browser's console log, cool!
+* Try payloads with a `<` or `>` character and ensure they're not present in the output. Looks good right?
+* Now try this payload: [[http://localhost:8080/?baz=hello%27]]
+
+What did you see?
+
+I saw `SyntaxError: unterminated string literal localhost:8080:13:23` in Firefox and the following in ZAP:
+
+```html
+...
+  var baz = 'hello'';
+  console.log('baz:', baz);
+</script>
+...
+```
+
+JavaScript, an implementation of the standards-based [ECMAScript][ecma] language, can be embedded in HTML. (As can [CSS][css].)  A developer is free to inject user-controlled data into any context available. And this leads us to a dilemma: data sanitized sufficiently for one context may be insufficiently sanitized when used for another context. We designed our filter for the HTML data state context. (Alas, it's not really sufficient even for that context because we didn't address `&` or null.) We didn't design the filter for the "JavaScript single-quoted" context, as can be seen by the introduction of a [single-quote][u0027] `'` into the XSS payload.
+
+## Exercise: Output Encoding
+
+Thinking ahead, we can imagine this scenario: every time we want to use user-controllable data in some new context we will have to update our filter to remove any special state transitioning characters for that context. We'll have to be diligent on using this filter on all user-controlled output. And we'll have to be diligent on using it only for its supported contexts. Notwithstanding, this is an adequate approach.
+
+Now let's say consumers of our application require using some special character removed via this filter. Yay for business requirements... We know that for _some_ contexts, by allowing this special character (whatever it is) we will allow a state transition, which could be exploited to execute an XSS attack. Hope is not lost! Depending upon the language and the context, we might be able to escape the special character in such a way it's not special anymore. That is, the escaping disallows the special character to perform the sensitive state transition. We call this approach output encoding or output escaping. The onus for us as developers is to know what escaper to use in which context...
+
+### Coverity Security Library
+
+From the [Coverity Security Library GitHub repository][csl]:
+
+> The Coverity Security Library (CSL) is a lightweight set of escaping routines for fixing cross-site scripting (XSS), SQL injection, and other security defects in Java web applications.
+
+Reviewing our current `welcome.jsp`, we have three uses of user-controllable data:
+
+| Line  | Context | Code |
+| --- | --- | --- |
+| 10 | HTML data state | `    foo: ${s:filter(param.foo)} <br />` |
+| 11 | HTML data state | `    bar: ${s:filter(bar)} <br />` |
+| 13 | JavaScript single-quote | `      var baz = '${s:filter(param.baz)}';` |
+
+We're also using EL expressions, so let's keep on using EL. Reviewing the CSL [`Escape` class documentation][cslescape] we see the following EL escaping:
+
+* HTML data state: [`${cov:htmlEscape(...)}`][cslescapehtml]
+* JavaScript single (and double) quote: [`${cov:jsStringEscape(...)}`][cslescapejssq]
+
+So let's use those two EL functions to escape our injected user-controllable data safely.
+
+* Add the CSL dependency via Maven by opening `pom.xml`:
+  * In the `pom.xml` editor window select the `Dependencies` tab
+  * Click `Add...`
+* In the `Select Dependency` window:
+  * In the `Enter groupId, artifactId or sha1 prefix or pattern (*):` field, start typing `com.coverity`
+  * Select the `coverity-escapers` artifact (currently 1.1.1).
+  * Click `OK`.
+  * Save the file.
+
+Now in `welcome.jsp`, update it to import and use the CSL escapers instead of our custom filter:
+
+```jsp
+...
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
+<%@ taglib prefix="cov" uri="http://coverity.com/security" %>
+...
+    foo: ${cov:htmlEscape(param.foo)} <br />
+    bar: ${cov:htmlEscape(bar)} <br />
+    <script>
+      var baz = '${cov:jsStringEscape(param.baz)}';
+...
+```
+
+* Save the file, restart the web application, and send the following request: [[http://localhost:8080/?foo=%3Cevil%3E&bar=%3Calsoevil%3E&baz=%27veryevil]]
+
+What do you see in ZAP?
+
+I see this:
+
+```html
+    foo: &lt;evil&gt; <br />
+    bar: &lt;alsoevil&gt; <br />
+    <script>
+      var baz = '\u0027veryevil';
+      console.log('baz:', baz);
+    </script>
+```
+
+The `<` and `>` characters in the HTML data state have been replaced by their [character references][htmlchar]. For JavaScript, it escapes the single-quote using Unicode escape sequences ([ECMA-262][ecma262], &sect;11.8.4). Nice!
+
+## Exercise: Nested Contexts
 
 XXX
 
+# Summary
+
+XXX
 
 [junit]: http://junit.org/junit4/
 [checkout]: ../wiki/Exercise-1%3A-Introduction-to-XSS-and-Spring#setup
@@ -126,7 +245,16 @@ XXX
 [wikiiv]: https://en.wikipedia.org/wiki/Data_validation#Validation_methods
 [html5datastate]: https://www.w3.org/TR/html5/syntax.html#data-state
 [u0026]: http://www.fileformat.info/info/unicode/char/0026/index.htm
+[u0027]: http://www.fileformat.info/info/unicode/char/27/index.htm
 [u003c]: http://www.fileformat.info/info/unicode/char/003c/index.htm
 [u0000]: http://www.fileformat.info/info/unicode/char/0000/index.htm
 [html5tagopen]: https://www.w3.org/TR/html5/syntax.html#tag-open-state
 [java5tld]: http://docs.oracle.com/javaee/5/tutorial/doc/bnamu.html
+[ecma]: https://en.wikipedia.org/wiki/ECMAScript
+[css]: https://en.wikipedia.org/wiki/Cascading_Style_Sheets
+[csl]: https://github.com/coverity/coverity-security-library
+[cslescape]: https://github.com/coverity/coverity-security-library/tree/develop/coverity-escapers
+[cslescapehtml]: https://github.com/coverity/coverity-security-library/tree/develop/coverity-escapers#html
+[cslescapejssq]: https://github.com/coverity/coverity-security-library/tree/develop/coverity-escapers#javascript-strings-single-and-double-quoted
+[htmlchar]: https://www.w3.org/TR/html5/syntax.html#character-references
+[ecma262]: http://www.ecma-international.org/publications/files/ECMA-ST/Ecma-262.pdf
