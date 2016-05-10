@@ -1,4 +1,4 @@
-For this exercise we will dive into XSS a bit more. We will cover the following:
+For this exercise we will dive into XSS a bit more, covering the following:
 
 * Running [JUnit 4][junit] test cases.
 * Remedying XSS via input validation or output encoding.
@@ -165,7 +165,7 @@ JavaScript, an implementation of the standards-based [ECMAScript][ecma] language
 
 ## Exercise: Output Encoding
 
-Thinking ahead, we can imagine this scenario: every time we want to use user-controllable data in some new context we will have to update our filter to remove any special state transitioning characters for that context. We will have to be diligent on using this filter on all user-controlled output. And we will have to be diligent on using it only for its supported contexts. Notwithstanding, this is an adequate approach.
+Thinking ahead, we can imagine this scenario: every time we want to use user-controllable data in some new context we need to update our filter to remove any special state transitioning characters for that context. We need to be diligent on using this filter on all user-controlled output. And we need to diligent on using it only for its supported contexts. Notwithstanding, this is an adequate approach.
 
 Now let's say consumers of our application require using some special character removed via this filter. Yay for business requirements... We know that for _some_ contexts, by allowing this special character (whatever it is) we will allow a state transition, which could be exploited to execute an XSS attack. Hope is not lost! Depending upon the language and the context, we might be able to escape the special character in such a way it's not special anymore. That is, the escaping disallows the special character to perform the sensitive state transition. We call this approach output encoding or output escaping. The onus for us as developers is to know what escaper to use in which context...
 
