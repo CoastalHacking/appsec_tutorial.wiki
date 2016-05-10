@@ -23,7 +23,7 @@ The previous exercise mentioned the HTML 5 ["data state"][html5datastate] contex
 * End of file
 * Anything else
 
-The `<` token switches the current state (i.e. context) from the data state to the ["tag open state"][html5tagopen] / tag open context. If we can prevent this switch from occurring, and the HTML 5 parser (our browser) doesn't play games with us, we should be able to prevent the XSS issue. And to be extra safe, we'll also filter out the `>` token since we know that's also needed to end a tag, even though it doesn't transition the current state. So let's do that!
+The `<` token switches the current state (i.e. context) from the data state to the ["tag open state"][html5tagopen] / tag open context. If we can prevent this switch from occurring, and the HTML 5 parser (our browser) doesn't play games with us, we should be able to prevent the XSS issue. And to be extra safe, we'll also filter out the `>` token since we know that's also needed to end a tag, even though it doesn't cause a state transition. So let's do that!
 
 ### Data State Filter
 
@@ -59,7 +59,7 @@ public void testFilter() {
 }
 ```
 
-* In the Project Explore view, right-click on the `testFilter` method, navigate to `Run As` &rarr; `1 JUnit Test`. The JUnit view should appear in Eclipse with the pleasant green bad showing our test performs as expected!
+* In the Project Explore view, right-click on the `testFilter` method, navigate to `Run As` &rarr; `1 JUnit Test`. The JUnit view should appear in Eclipse with the pleasant green bar showing our test performs as expected!
 
 Alright! We wrote a method and tested it out. We feel pretty confident in this approach, so let's now introduce this method into our code. Since we're using EL expressions we'll define a [tag library descriptor][java5tld] to wrap this static method, use it in the JSP, and manually verify the results.
 
@@ -96,18 +96,21 @@ Alright! We wrote a method and tested it out. We feel pretty confident in this a
 ...
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%@ taglib prefix="s" uri="http://coastalhacking.us/security" %>
+...
 ```
 
 * Use it:
 
 ```jsp
+...
 <body>
     foo: ${s:filter(param.foo)} <br />
     bar: ${s:filter(bar)} <br />
 </body>
+...
 ```
 
-Now, start the TomEE server, start up ZAP, and send the following request to the web app: http://localhost:8080/?foo=%3Cimg%20src=x%20onerror=%22console.log%28%27foo%27%29%22%20/%3E&bar=%3Cimg%20src=x%20onerror=%22console.log%28%27bar%27%29%22%20/%3E.
+Now, start the TomEE server, start up ZAP, and send the following request to the web app: [[http://localhost:8080/?foo=%3Cimg%20src=x%20onerror=%22console.log%28%27foo%27%29%22%20/%3E&bar=%3Cimg%20src=x%20onerror=%22console.log%28%27bar%27%29%22%20/%3E]].
 
 Awesome! The new method filters out the disallowed characters, preventing the XSS. Let's go shopping!
 
