@@ -1,6 +1,7 @@
 For this exercise we will dive into XSS a bit more, covering the following:
 
 * Running [JUnit 4][junit] test cases.
+* Writing a tag library descriptor.
 * Remedying XSS via input validation or output encoding.
 * Introduction to multiple contexts and the difficulties that arise in remedying XSS.
 * Nested contexts.
@@ -232,11 +233,80 @@ The `<` and `>` characters in the HTML data state have been replaced by their [c
 
 ## Exercise: Nested Contexts
 
-XXX
+Another gotcha of XSS (or generally any language that supports using multiple languages) is something called _nested contexts_.
+
+* Modify `welcome.jsp` to include the following:
+
+```jsp
+...
+      console.log('baz:', baz);
+    </script>
+Go to this <a href="javascript:console.log(&apos;${param.link}&apos;)">link</a> for more information!
+</body>
+...
+```
+
+* Navigate to [[http://localhost:8080/?foo=foo&bar=bar&baz=baz&link='whoops]] and when the link appears, click on it with the console window open.
+
+I see this error in Firefox: `SyntaxError: missing ) after argument list javascript:console.log(''whoops'):1:14`.
+
+And this in ZAP:
+
+```html
+      console.log('baz:', baz);
+    </script>
+Go to this <a href="javascript:console.log(&apos;'whoops&apos;)">link</a> for more information!
+```
+
+Starting from HTML, the first context is the [HTML double-quoted state][htmldq]. As a mini-exercise, follow the state from the [tag-open state][html5tagopen] until you can get to the HTML double-quoted state. It's well worth doing this if you're uncertain why we're at the HTML double-quoted state. So we know we need to use the correct escaper for the HTML double-quoted state. But what other contexts are we in?
+
+The [`href` attribute] also allows for URLs, whose grammar is defined in RFC 3987 [&sect; 2.2][rfc398722]. That means we have a grammar (HTML) containing another grammar (URL). The scheme of a URL can also define yet another grammar. For our example, we are using the `javascript` scheme, which is interpreted, as you guessed it, JavaScript. That's three grammars! Starting from the innermost context, we have a JavaScript single-quoted context, _nested_ within a URL context, _nested_ within an HTML double-quoted string context. (For a deeper discussion on nested contexts with more examples, check out ["Fixing Cross-Site Scripting: A Developer’s Guide (Java Edition)"][coverityxss], brought to you by the same people as CSL.
+
+Oi vey!
+
+Now, an _incorrect_ way at remedying this issue is to only apply an escaper for the HTML double-quoted string context. The incorrect thinking goes that the `'` character will be escaped into either the `&amp;apos;` or `&amp;#39;` character reference. However, the browser doesn't present the `&amp;apos;`, `&amp;#39;`, or `&amp;#x27;` character reference to its JavaScript engine. Nah, it will decode it first. That's why I see the decoded values in the browser console `...console.log(''whoops')...` instead of what I see from ZAP `...console.log(&amp;apos;'whoops&amp;apos;)...`.
+
+A correct way is to apply the JavaScript single-quote escaper first on `${param.link}`. Then, escape the results of the JavaScript single-quote escaper with the HTML escaper. Let's try it out!
+
+* `welcome.jsp`:
+
+```jsp
+...
+      console.log('baz:', baz);
+    </script>
+Go to this <a href="javascript:console.log(&apos;${cov:htmlEscape(cov:jsStringEscape(param.link))}&apos;)">link</a> for more information!
+</body>
+...
+```
+
+* Save the file, restart the web server, and re-issue the same request.
+
+This is what I see in the console after clicking the link:
+```
+'whoops javascript:console.log('\u0027whoops'):1:1
+```
+
+And this is what I see in ZAP:
+```html
+    </script>
+Go to this <a href="javascript:console.log(&apos;&#x5C;u0027whoops&apos;)">link</a> for more information!
+```
+
+We can see the same Unicode escaping as before, except this time the `\` character has been replaced by its numeric character reference of `&#x5C`. This is defensively escaping assuming the [HTML unquoted attribute][htmlunquoted] state: a most unholy context - avoid using it!
+
+## Commit and Save
+
+Follow the same steps to commit and save your work [as outlined in Exercise 1][shouldbe]. This time, ensure the new `security.tld` and `WelcomeControllerTest.java` files are also selected. Remember to merge the changes back into the `master` branch. Eclipse might get all silly and show red squigglies in the `welcome.jsp`. These can be ignored right now.
 
 # Summary
 
-XXX
+We went through a lot! We wrote (and tested) an escaper. We wrapped the escaper into a tag library descriptor that was then used by our vulnerable JSP. When we learned about multiple contexts, we saw deficiencies with our approach and switched to using output encoding versus input validation (filtering) by using the Coverity Security Library. We then examined and remedied an issue that had nested contexts.
+
+We're leveling up on our XSS knowledge quite a bit!
+
+If you're a security tester, I hope you feel a bit more confident in providing more actionable advise than "escape output". CSL doesn't need to be used in all cases. What are some other libraries? What contexts do they support?
+
+If you're a developer, I hope some of the mystique around XSS is being dispelled by newfound knowledge. To be sure there are definitely contexts that should be avoided. Some of them cannot be escaped and should be avoided. However, for those contexts where escaping is possible, I hope you feel more confident on injecting user-controllable data safely into them.
 
 [junit]: http://junit.org/junit4/
 [checkout]: ../wiki/Exercise-1%3A-Introduction-to-XSS-and-Spring#setup
@@ -258,3 +328,8 @@ XXX
 [cslescapejssq]: https://github.com/coverity/coverity-security-library/tree/develop/coverity-escapers#javascript-strings-single-and-double-quoted
 [htmlchar]: https://www.w3.org/TR/html5/syntax.html#character-references
 [ecma262]: http://www.ecma-international.org/publications/files/ECMA-ST/Ecma-262.pdf
+[htmldq]: https://www.w3.org/TR/html5/syntax.html#attribute-value-(double-quoted)-state
+[htmlhref]: https://www.w3.org/TR/html-markup/a.html#a.attrs.href
+[rfc398722]: http://tools.ietf.org/html/rfc3987#section-2.2
+[coverityxss]: http://security.coverity.com/document/2013/Mar/fixing-xss-a-practical-guide-for-developers.html
+[htmlunquoted]: https://www.w3.org/TR/html5/syntax.html#attribute-value-(unquoted)-state
