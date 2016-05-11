@@ -167,6 +167,7 @@ At the end of each exercise, we'll commit our changes to the feature branch we c
 
 A bunch of concepts were introduced. We talked about XSS and introduced one in our code. We also introduced JSPs, EL expressions, and the request scope. We touched on the model-view-controller pattern and one of Spring's approaches to models, controllers, and views. Lastly, we committed our results in git and then merged those results onto our `master` branch.
 
+When you're ready, head on over to [Exercise 2][exercise2]!
 
 [cwe]: https://cwe.mitre.org/index.html
 [cwe79]: https://cwe.mitre.org/data/definitions/79.html
@@ -190,3 +191,4 @@ A bunch of concepts were introduced. We talked about XSS and introduced one in o
 [springviewdep]: https://github.com/spring-projects/spring-boot/issues/3458
 [rdforward]: http://docs.oracle.com/javaee/7/api/javax/servlet/RequestDispatcher.html#forward-javax.servlet.ServletRequest-javax.servlet.ServletResponse-
 [requestparam]: https://docs.spring.io/spring/docs/current/javadoc-api/org/springframework/web/bind/annotation/RequestParam.html
+[exercise2]: ../Exercise-2%3A-XSS%2C-Remedies%2C-and-Contexts
