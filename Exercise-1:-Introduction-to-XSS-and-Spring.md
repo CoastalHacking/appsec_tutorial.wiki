@@ -191,4 +191,4 @@ When you're ready, head on over to [Exercise 2][exercise2]!
 [springviewdep]: https://github.com/spring-projects/spring-boot/issues/3458
 [rdforward]: http://docs.oracle.com/javaee/7/api/javax/servlet/RequestDispatcher.html#forward-javax.servlet.ServletRequest-javax.servlet.ServletResponse-
 [requestparam]: https://docs.spring.io/spring/docs/current/javadoc-api/org/springframework/web/bind/annotation/RequestParam.html
-[exercise2]: ../Exercise-2%3A-XSS%2C-Remedies%2C-and-Contexts
+[exercise2]: ../wiki/Exercise-2%3A-XSS%2C-Remedies%2C-and-Contexts
